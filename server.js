@@ -39,6 +39,7 @@ app.post("/employees", async (req, res) => {
         const employee = await Employee.create(req.body);
         res.status(201).json(employee);
     } catch (err) {
+        console.log(err);
         res.status(400).json({ message: "Unable to add employee" });
     }
 });
