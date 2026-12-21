@@ -1,84 +1,66 @@
- require('dotenv').config();
- const express = require("express");
-const mongoose = require("mongoose");
-const path = require("path");
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const path = require('path');
+require('dotenv').config();
 
 const app = express();
-
+app.use(cors());
 app.use(express.json());
-app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname, 'public')));
 
-// MongoDB connection
 mongoose.connect(process.env.MONGODB_URI)
-.then(() => console.log("MongoDB Connected"))
-.catch(err => console.log("MongoDB Error:", err));
+  .then(() => console.log('MongoDB Connected'))
+  .catch(err => console.log(err));
 
-// Employee Schema
-const employeeSchema = new mongoose.Schema({
-    name: { type: String, required: true },
-    email: { type: String, required: true },
-    department: { type: String, required: true },
-    salary: { type: Number, required: true }
-}, { timestamps: true });
+const Employee = mongoose.model('Employee', new mongoose.Schema({
+  name: String,
+  email: String,
+  department: String,
+  salary: Number
+}));
 
-const Employee = mongoose.model("Employee", employeeSchema);
-
-// Display Employees
-app.get("/employees", async (req, res) => {
-    try {
-        const employees = await Employee.find();
-        res.json(employees);
-    } catch (err) {
-        res.status(500).json({ message: "Unable to fetch employees" });
-    }
+// GET ALL
+app.get('/api/employees', async (req, res) => {
+  const employees = await Employee.find();
+  res.json(employees);
 });
 
-// Add Employee
-app.post("/employees", async (req, res) => {
-    try {
-        const employee = await Employee.create(req.body);
-        res.status(201).json(employee);
-    } catch (err) {
-        console.log(err);
-        res.status(400).json({ message: "Unable to add employee" });
-    }
+// ADD
+app.post('/api/employees', async (req, res) => {
+  const { name, email, department, salary } = req.body;
+
+  if (!name || !email || !department) {
+    return res.status(400).json({ message: "All fields required" });
+  }
+
+  // CI/CD EXAMPLE VALIDATION
+  if (!salary || salary <= 0) {
+    return res.status(400).json({ message: "Salary must be greater than 0" });
+  }
+
+  const emp = new Employee({ name, email, department, salary });
+  await emp.save();
+  res.json(emp);
 });
 
-// Edit Employee
-app.put("/employees/:id", async (req, res) => {
-    try {
-        const employee = await Employee.findByIdAndUpdate(
-            req.params.id,
-            req.body,
-            { new: true, runValidators: true }
-        );
+// UPDATE
+app.put('/api/employees/:id', async (req, res) => {
+  const { name, email, department, salary } = req.body;
 
-        if (!employee) {
-            return res.status(404).json({ message: "Employee not found" });
-        }
+  if (!salary || salary <= 0) {
+    return res.status(400).json({ message: "Salary must be greater than 0" });
+  }
 
-        res.json(employee);
-    } catch (err) {
-        res.status(400).json({ message: "Unable to update employee" });
-    }
+  const emp = await Employee.findByIdAndUpdate(req.params.id, { name, email, department, salary }, { new: true });
+  res.json(emp);
 });
 
-// Delete Employee
-app.delete("/employees/:id", async (req, res) => {
-    try {
-        const employee = await Employee.findByIdAndDelete(req.params.id);
-
-        if (!employee) {
-            return res.status(404).json({ message: "Employee not found" });
-        }
-
-        res.json({ message: "Employee deleted" });
-    } catch (err) {
-        res.status(400).json({ message: "Unable to delete employee" });
-    }
+// DELETE
+app.delete('/api/employees/:id', async (req, res) => {
+  await Employee.findByIdAndDelete(req.params.id);
+  res.json({ message: "Deleted" });
 });
 
-// Start Server
-app.listen(3000, () => {
-    console.log("Server running at http://localhost:3000");
-});
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`Server running on ${PORT}`));

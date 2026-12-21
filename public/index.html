@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Employee Management System</title>
+  <style>
+    body { font-family: Arial; padding: 20px; }
+    input { padding: 8px; margin: 5px; }
+    button { padding: 8px 15px; cursor: pointer; }
+    table { border-collapse: collapse; margin-top: 20px; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 10px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h2>Employee Management System</h2>
+
+  <input id="name" placeholder="Name">
+  <input id="email" placeholder="Email">
+  <input id="department" placeholder="Department">
+  <input id="salary" type="number" placeholder="Salary">
+  <button onclick="addEmployee()">Add Employee</button>
+
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Email</th><th>Department</th><th>Salary</th><th>Action</th></tr>
+    </thead>
+    <tbody id="list"></tbody>
+  </table>
+
+<script>
+let editId = null;
+
+async function load() {
+  const res = await fetch('/api/employees');
+  const data = await res.json();
+  document.getElementById('list').innerHTML = data.map(e => `
+    <tr>
+      <td>${e.name}</td><td>${e.email}</td><td>${e.department}</td><td>${e.salary}</td>
+      <td>
+        <button onclick="editEmp('${e._id}','${e.name}','${e.email}','${e.department}',${e.salary})">Edit</button>
+        <button onclick="deleteEmp('${e._id}')">Delete</button>
+      </td>
+    </tr>`).join('');
+}
+
+async function addEmployee() {
+  const name = document.getElementById('name').value;
+  const email = document.getElementById('email').value;
+  const department = document.getElementById('department').value;
+  const salary = Number(document.getElementById('salary').value);
+
+  const url = editId ? `/api/employees/${editId}` : '/api/employees';
+  const method = editId ? 'PUT' : 'POST';
+
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, department, salary })
+  });
+
+  const result = await res.json();
+  if (!res.ok) { alert(result.message); return; }
+
+  editId = null;
+  document.getElementById('name').value = '';
+  document.getElementById('email').value = '';
+  document.getElementById('department').value = '';
+  document.getElementById('salary').value = '';
+  load();
+}
+
+function editEmp(id, name, email, department, salary) {
+  editId = id;
+  document.getElementById('name').value = name;
+  document.getElementById('email').value = email;
+  document.getElementById('department').value = department;
+  document.getElementById('salary').value = salary;
+}
+
+async function deleteEmp(id) {
+  await fetch(`/api/employees/${id}`, { method: 'DELETE' });
+  load();
+}
+
+load();
+</script>
+</body>
+</html>
